@@ -1,0 +1,36 @@
+# render.yaml
+# Infra-as-code untuk Render. Cukup push file ini ke root repo, lalu di Render
+# Dashboard pilih "New +" -> "Blueprint", arahkan ke repo ini. Render akan otomatis
+# membuat Web Service + PostgreSQL database dan menautkan DATABASE_URL-nya.
+#
+# CATATAN: type "worker" (Background Worker) TIDAK tersedia di plan Free Render,
+# jadi kita pakai type "web" + server HTTP kecil di main.py (endpoint "/") supaya
+# lolos sebagai Web Service. Karena Web Service Free Render akan "tidur" (spin down)
+# setelah ~15 menit tanpa trafik HTTP, kamu WAJIB pasang uptime pinger eksternal
+# (mis. UptimeRobot / cron-job.org) yang meng-hit URL service ini tiap 5 menit
+# supaya bot tetap online 24 jam. Lihat README.md bagian "Deploy ke Render (Free)".
+#
+# Setelah blueprint jadi, kamu tetap perlu isi DISCORD_TOKEN manual di tab
+# Environment (jangan taruh token di file ini / commit ke Git).
+
+databases:
+  - name: role-bot-db
+    plan: free           # Free tier Postgres Render (cukup untuk bot skala kecil-menengah)
+    databaseName: role_bot
+    user: role_bot_user
+
+services:
+  - type: web
+    name: discord-role-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false        # Isi manual & rahasia lewat dashboard, jangan commit ke repo
+      - key: DATABASE_URL
+        fromDatabase:
+          name: role-bot-db
+          property: connectionString
